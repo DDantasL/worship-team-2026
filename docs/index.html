@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Músicas mais tocadas no Nova Jovens</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="icon" href="favicon.png" type="image/png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main>
+      <header class="page-head">
+        <img class="logo" src="logo.png" alt="Nova Jovens Tabernáculo" width="176" height="176" />
+        <div>
+          <p class="kicker">Ministério de Música · 2026</p>
+          <h1>Músicas mais tocadas no Nova Jovens</h1>
+          <p>
+            Frequência das músicas executadas nos 37 sábados do Nova Jovens, de 03/01 a 28/11 de 2026.
+            A data de referência é o sábado do culto.
+          </p>
+        </div>
+      </header>
+
+      <form class="controls" id="controls">
+        <label>
+          Recorte
+          <select id="top-n">
+            <option value="5">Top 5</option>
+            <option value="10">Top 10</option>
+            <option value="15">Top 15</option>
+            <option value="todas">Ranking completo</option>
+          </select>
+        </label>
+        <label>
+          Medley
+          <select id="modo">
+            <option value="linha">Medley conta como uma música</option>
+            <option value="aberta">Abrir as músicas do medley</option>
+          </select>
+        </label>
+        <label class="check">
+          <input id="standby" type="checkbox" />
+          Incluir standby e backup
+        </label>
+      </form>
+
+      <section id="stats" class="stats" aria-label="Indicadores"></section>
+
+      <section id="content"></section>
+    </main>
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
