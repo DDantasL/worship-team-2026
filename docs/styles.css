@@ -314,6 +314,35 @@ section.block > p { color: var(--muted); font-size: 15.5px; }
 
 .compare-row + .compare-row { margin-top: 10px; }
 
+.pair + .pair { margin-top: 16px; }
+
+.pairs .hbar {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name value"
+    "bar bar";
+  column-gap: 12px;
+  row-gap: 6px;
+  align-items: start;
+  margin: 0;
+}
+
+.pairs .hbar-name { grid-area: name; font-weight: 600; }
+
+.pairs .track { grid-area: bar; height: 14px; }
+
+.pairs .fill { height: 14px; }
+
+.pairs .hbar-value { grid-area: value; text-align: right; }
+
+.pair-and { font-weight: 500; color: var(--muted); }
+
+.pair-when {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+
 .compare-name { font-size: 15px; font-weight: 600; }
 
 .compare-cell {

@@ -47,33 +47,30 @@ function insertDate(when, extra) {
   return dates.join(", ");
 }
 
+function extremeDate(song, pick) {
+  return pick(...song.when.split(", ").map(dateValue));
+}
+
+function compareSongs(a, b) {
+  return (
+    b.count - a.count ||
+    extremeDate(b, Math.max) - extremeDate(a, Math.max) ||
+    extremeDate(a, Math.min) - extremeDate(b, Math.min) ||
+    a.name.localeCompare(b.name, "pt")
+  );
+}
+
 function withExtras(songs, on) {
-  if (!on) return songs;
   const next = songs.map((song) => {
-    const extra = EXTRAS[song.name];
+    const extra = on ? EXTRAS[song.name] : null;
     if (!extra) return song;
     return { ...song, count: song.count + 1, when: insertDate(song.when, extra) };
   });
-  return [...next].sort((a, b) => b.count - a.count);
+  return [...next].sort(compareSongs);
 }
 
 function takeTop(songs, n) {
-  if (n >= songs.length) return songs;
-  const cutoff = songs[n - 1].count;
-  const out = [];
-  for (const song of songs) {
-    if (out.length < n || song.count === cutoff) out.push(song);
-    else break;
-  }
-  return out;
-}
-
-function rankOf(songs, index) {
-  let rank = 1;
-  for (let i = 0; i < index; i++) {
-    if (songs[i].count !== songs[index].count) rank = i + 2;
-  }
-  return rank;
+  return songs.slice(0, n);
 }
 
 function br1(value) {
@@ -152,6 +149,46 @@ function streaks(songs) {
     }
   }
   return found.sort((a, b) => b.length - a.length);
+}
+
+function shortName(name) {
+  if (name.startsWith("Medley Morada")) return "Medley Morada";
+  return name;
+}
+
+function listPt(items) {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
+}
+
+function songPairs(songs) {
+  const dates = new Set();
+  for (const song of songs) {
+    for (const date of song.when.split(", ")) dates.add(date);
+  }
+  const total = dates.size || 1;
+  const sets = songs.map((song) => ({ song, dates: new Set(song.when.split(", ")) }));
+  const pairs = [];
+  for (let i = 0; i < sets.length; i++) {
+    for (let j = i + 1; j < sets.length; j++) {
+      const shared = [...sets[i].dates]
+        .filter((date) => sets[j].dates.has(date))
+        .sort((aDate, bDate) => dateValue(aDate) - dateValue(bDate));
+      if (shared.length < 3) continue;
+      const lift = (shared.length * total) / (sets[i].song.count * sets[j].song.count);
+      if (lift < 3) continue;
+      const [left, right] = [sets[i].song, sets[j].song].sort(compareSongs);
+      pairs.push({
+        a: left.name,
+        b: right.name,
+        ca: left.count,
+        cb: right.count,
+        shared,
+        lift,
+      });
+    }
+  }
+  return pairs.sort((a, b) => b.shared.length - a.shared.length || b.lift - a.lift || a.a.localeCompare(b.a, "pt"));
 }
 
 function hbars(rows, max, colorClass) {
@@ -296,7 +333,7 @@ function render() {
   const monthMax = Math.max(...months.first.map((count, index) => count + months.repeat[index]));
   const bandMax = Math.max(...bandData);
   const avgMax = Math.max(...perSaturday);
-  const rankTitle = topN === "todas" ? "Ranking completo" : `Top ${topN}${top.length > n ? ", com empates" : ""}`;
+  const rankTitle = topN === "todas" ? "Ranking completo" : `Top ${topN}`;
 
   document.getElementById("stats").innerHTML = [
     ["37", "Sábados contados"],
@@ -347,6 +384,27 @@ function render() {
       ${halfChart}
     </section>
     <section class="block">
+      <h2>Quem entrou no mesmo sábado</h2>
+      <p class="note">Pares que tocaram no mesmo culto pelo menos três vezes. A barra é o número de sábados em comum, e as datas ficam embaixo.</p>
+      <div class="pairs">${(() => {
+        const pairs = songPairs(linha);
+        const pairMax = Math.max(1, ...pairs.map((pair) => pair.shared.length));
+        return pairs
+          .map((pair) => {
+            const width = Math.round((pair.shared.length / pairMax) * 100);
+            return `<div class="pair">
+              <div class="hbar">
+                <div class="hbar-name">${esc(shortName(pair.a))} <span class="pair-and">e</span> ${esc(shortName(pair.b))}</div>
+                <div class="track"><div class="fill" style="width:${width}%"></div></div>
+                <div class="hbar-value">${pair.shared.length}</div>
+              </div>
+              <p class="pair-when">${esc(listPt(pair.shared))}</p>
+            </div>`;
+          })
+          .join("");
+      })()}</div>
+    </section>
+    <section class="block">
       <h2>Quando o mês repetiu música</h2>
       <p>Músicas executadas em cada mês, separadas entre títulos diferentes e repetições em outro sábado do mesmo mês. Janeiro não repete nenhuma música. Abril inaugura a recorrência, com Grato sou nos três sábados. Agosto concentra a maior repetição: Redenção em todos os cultos e Tua alegria em três. Setembro tem um único sábado. Outubro volta a estrear repertório.</p>
       <div class="legend"><span><i class="swatch blue"></i>Músicas diferentes no mês</span><span><i class="swatch amber"></i>Repetida no mesmo mês</span></div>
@@ -392,9 +450,10 @@ function render() {
     </section>
     <details>
       <summary>Lista completa (${songs.length})</summary>
+      <p class="note">A ordem segue o número de sábados. No empate, vem antes quem tocou por último. Se esse sábado for o mesmo, vem antes quem começou antes. O que restar fica em ordem alfabética, e a posição corre em sequência.</p>
       ${table(
         ["#", "Música", "Vezes", "Sábados"],
-        songs.map((song, index) => [String(rankOf(songs, index)), song.name, String(song.count), song.when]),
+        songs.map((song, index) => [String(index + 1), song.name, String(song.count), song.when]),
         ["right", "left", "right", "left"],
         leader.name,
       )}
