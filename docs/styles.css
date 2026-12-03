@@ -272,16 +272,17 @@ section.block > p { color: var(--muted); font-size: 15.5px; }
 .ranked { counter-reset: song; }
 
 .ranked .hbar-name {
-  display: flex;
-  align-items: baseline;
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
   gap: 8px;
+  align-items: baseline;
+  min-width: 0;
 }
 
 .ranked .hbar { counter-increment: song; }
 
 .ranked .hbar-name::before {
   content: counter(song);
-  flex: 0 0 1.5em;
   font-size: 15px;
   font-weight: 700;
   color: #7aa3a3;
@@ -451,14 +452,27 @@ summary:focus-visible {
 }
 
 @media (max-width: 720px) {
-  main { padding-top: 28px; }
+  main { padding: 28px 14px 64px; }
   .page-head { flex-direction: column; align-items: flex-start; gap: 16px; }
   .logo { width: 120px; height: 120px; border-radius: 22px; }
   .stats { grid-template-columns: 1fr; }
-  .hbar { grid-template-columns: 1fr; gap: 3px; }
+  section.block { padding: 18px 16px 14px; }
+  .hbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name value"
+      "bar bar";
+    column-gap: 12px;
+    row-gap: 6px;
+    align-items: start;
+    margin: 14px 0;
+  }
+  .hbar-name { grid-area: name; }
+  .hbar .track { grid-area: bar; height: 14px; }
+  .hbar .fill { height: 14px; }
+  .hbar-value { grid-area: value; text-align: right; }
   .compare-head, .compare-row { grid-template-columns: 92px 1fr 1fr; gap: 8px; }
   .compare-name { font-size: 13px; }
-  .hbar-value { text-align: left; }
   h1 { max-width: none; }
 }
 
