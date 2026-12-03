@@ -6,6 +6,7 @@ const EXTRAS = {
 };
 
 const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov"];
+const MONTH_NAMES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro"];
 const SATURDAYS = [5, 3, 4, 3, 4, 3, 2, 4, 1, 5, 3];
 const HALF_SONGS = [
   { name: "Redenção", label: "Redenção" },
@@ -21,6 +22,10 @@ function esc(value) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+function escAttr(value) {
+  return esc(value).replace(/"/g, "&quot;");
 }
 
 function monthOf(date) {
@@ -76,21 +81,36 @@ function br1(value) {
 }
 
 function monthBreakdown(songs) {
-  const slots = Array(12).fill(0);
-  const unique = Array.from({ length: 12 }, () => new Set());
+  const counts = Array.from({ length: 12 }, () => new Map());
   for (const song of songs) {
-    const seen = new Set();
     for (const date of song.when.split(", ")) {
       const month = monthOf(date) - 1;
-      slots[month] += 1;
-      if (!seen.has(month)) {
-        unique[month].add(song.name);
-        seen.add(month);
-      }
+      counts[month].set(song.name, (counts[month].get(song.name) || 0) + 1);
     }
   }
-  const first = unique.map((names) => names.size);
-  return { first, repeat: first.map((count, index) => slots[index] - count) };
+  const repeated = counts.map((map) =>
+    [...map.entries()]
+      .filter(([, times]) => times >= 2)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt")),
+  );
+  const first = counts.map((map) => map.size);
+  const repeat = counts.map((map) => [...map.values()].reduce((sum, times) => sum + Math.max(0, times - 1), 0));
+  return { first, repeat, repeated };
+}
+
+function monthTip(months, index) {
+  const different = months.first[index];
+  const repeat = months.repeat[index];
+  return {
+    title: MONTH_NAMES[index],
+    lines: [
+      `${different} ${different === 1 ? "música diferente" : "músicas diferentes"}`,
+      repeat === 0
+        ? "Nenhuma repetida no mês"
+        : `${repeat} ${repeat === 1 ? "repetição no mês" : "repetições no mês"}`,
+    ],
+    songs: months.repeated[index].map(([name, times]) => `${name} · ${times} sábados`),
+  };
 }
 
 function halfCounts(songs, name) {
@@ -138,31 +158,38 @@ function hbars(rows, max, colorClass) {
   return rows
     .map((row) => {
       const width = max === 0 ? 0 : Math.round((row.value / max) * 100);
+      const color = row.color || colorClass || "";
       return `<div class="hbar">
         <div class="hbar-name">${esc(row.label)}</div>
-        <div class="track"><div class="fill ${colorClass || ""}" style="width:${width}%"></div></div>
+        <div class="track"><div class="fill ${color}" style="width:${width}%"></div></div>
         <div class="hbar-value">${esc(row.value)}</div>
       </div>`;
     })
     .join("");
 }
 
-function vcolumns(labels, series, max) {
+function vcolumns(labels, series, max, tips) {
   return `<div class="vchart">${labels
     .map((label, index) => {
       const parts = series
         .map((item) => {
           const height = !max ? 0 : Math.round((item.data[index] / max) * 180);
-          return `<div class="vfill ${item.className}" style="height:${height}px" title="${esc(item.name)}: ${item.data[index]}"></div>`;
+          const title = tips ? "" : ` title="${escAttr(`${item.name}: ${item.data[index]}`)}"`;
+          return `<div class="vfill ${item.className}" style="height:${height}px"${title}></div>`;
         })
         .join("");
       const total = series.reduce((sum, item) => sum + item.data[index], 0);
       const totalLabel = Number.isInteger(total) ? String(total) : br1(total);
-      return `<div class="vcol">
+      const tip = tips && tips[index];
+      const open = tip
+        ? `<button type="button" class="vcol" data-tip="${encodeURIComponent(JSON.stringify(tip))}" aria-label="${escAttr([tip.title, ...tip.lines, ...tip.songs].join(". "))}">`
+        : `<div class="vcol">`;
+      const close = tip ? "</button>" : "</div>";
+      return `${open}
         <div class="vval">${esc(totalLabel)}</div>
         <div class="vstack">${parts}</div>
         <div class="vlab">${esc(label)}</div>
-      </div>`;
+      ${close}`;
     })
     .join("")}</div>`;
 }
@@ -183,7 +210,32 @@ function table(headers, rows, align, leaderName) {
   return `<div class="wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
+function hideTip(force) {
+  const bubble = document.getElementById("tip");
+  if (!bubble) return;
+  if (!force && pinned) return;
+  pinned = null;
+  bubble.hidden = true;
+}
+
+function placeTip(col) {
+  const bubble = document.getElementById("tip");
+  const data = JSON.parse(decodeURIComponent(col.dataset.tip));
+  const lines = data.lines.map((line) => `<span>${esc(line)}</span>`).join("");
+  const songs = data.songs.map((song) => `<span class="tip-song">${esc(song)}</span>`).join("");
+  bubble.innerHTML = `<strong>${esc(data.title)}</strong>${lines}${songs}`;
+  bubble.hidden = false;
+  const rect = col.querySelector(".vstack").getBoundingClientRect();
+  const box = bubble.getBoundingClientRect();
+  const left = Math.max(8, Math.min(rect.left + rect.width / 2 - box.width / 2, window.innerWidth - box.width - 8));
+  const above = rect.top - box.height - 8;
+  const top = above >= 8 ? above : Math.min(rect.bottom + 8, window.innerHeight - box.height - 8);
+  bubble.style.left = `${Math.round(left)}px`;
+  bubble.style.top = `${Math.round(top)}px`;
+}
+
 function render() {
+  hideTip(true);
   const mode = document.getElementById("modo").value;
   const topN = document.getElementById("top-n").value;
   const standby = document.getElementById("standby").checked;
@@ -298,10 +350,16 @@ function render() {
       <h2>Quando o mês repetiu música</h2>
       <p>Músicas executadas em cada mês, separadas entre títulos diferentes e repetições em outro sábado do mesmo mês. Janeiro não repete nenhuma música. Abril inaugura a recorrência, com Grato sou nos três sábados. Agosto concentra a maior repetição: Redenção em todos os cultos e Tua alegria em três. Setembro tem um único sábado. Outubro volta a estrear repertório.</p>
       <div class="legend"><span><i class="swatch blue"></i>Músicas diferentes no mês</span><span><i class="swatch amber"></i>Repetida no mesmo mês</span></div>
-      ${vcolumns(MONTHS, [
-        { name: "Repetida no mesmo mês", className: "repeat", data: months.repeat },
-        { name: "Músicas diferentes no mês", className: "base", data: months.first },
-      ], monthMax)}
+      <p class="note">Toque ou passe o mouse num mês para ver quais músicas repetiram.</p>
+      ${vcolumns(
+        MONTHS,
+        [
+          { name: "Repetida no mesmo mês", className: "repeat", data: months.repeat },
+          { name: "Músicas diferentes no mês", className: "base", data: months.first },
+        ],
+        monthMax,
+        MONTHS.map((_, index) => monthTip(months, index)),
+      )}
     </section>
     <section class="block">
       <h2>Quantas músicas se repetiram</h2>
@@ -311,6 +369,14 @@ function render() {
     <section class="block">
       <h2>Quem atravessou agosto</h2>
       <p>Presença das músicas antes e depois de agosto. ${onlyLate} músicas só constam a partir de agosto; entre as que alcançaram três ou mais execuções estão ${esc(bornLate.map((song) => song.name).join(", "))}. ${bothHalves} aparecem nos dois períodos. ${onlyEarly} encerram até julho.</p>
+      ${hbars(
+        [
+          { label: "Encerram até julho", value: onlyEarly, color: "" },
+          { label: "Atravessam agosto", value: bothHalves, color: "amber" },
+          { label: "Só a partir de agosto", value: onlyLate, color: "teal" },
+        ],
+        Math.max(onlyEarly, bothHalves, onlyLate, 1),
+      )}
     </section>
     <section class="block">
       <h2>Sequências e quem não voltou</h2>
@@ -335,6 +401,49 @@ function render() {
     </details>
   `;
 }
+
+let pinned = null;
+
+document.getElementById("content").addEventListener("pointerover", (event) => {
+  const col = event.target.closest("[data-tip]");
+  if (!col || pinned === col) return;
+  pinned = null;
+  placeTip(col);
+});
+
+document.getElementById("content").addEventListener("pointerout", (event) => {
+  const col = event.target.closest("[data-tip]");
+  if (!col) return;
+  const next = event.relatedTarget && event.relatedTarget.closest ? event.relatedTarget.closest("[data-tip]") : null;
+  if (next === col) return;
+  hideTip(false);
+});
+
+document.getElementById("content").addEventListener("focusin", (event) => {
+  const col = event.target.closest("[data-tip]");
+  if (col) placeTip(col);
+});
+
+document.getElementById("content").addEventListener("focusout", () => hideTip(false));
+
+document.getElementById("content").addEventListener("pointerdown", (event) => {
+  const col = event.target.closest("[data-tip]");
+  if (!col) {
+    hideTip(true);
+    return;
+  }
+  if (event.pointerType !== "touch") return;
+  if (pinned === col) {
+    hideTip(true);
+    event.preventDefault();
+    return;
+  }
+  pinned = col;
+  placeTip(col);
+});
+
+window.addEventListener("scroll", () => hideTip(true), true);
+window.addEventListener("resize", () => hideTip(true));
 
 document.getElementById("controls").addEventListener("change", render);
 render();

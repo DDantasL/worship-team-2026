@@ -260,6 +260,7 @@ section.block > p { color: var(--muted); font-size: 15.5px; }
 }
 
 .fill.teal { background: linear-gradient(90deg, #4aa0a0, #2a6666); }
+.fill.amber { background: linear-gradient(90deg, #f0b03a, #de9214); }
 
 .hbar-value {
   text-align: right;
@@ -349,6 +350,51 @@ section.block > p { color: var(--muted); font-size: 15.5px; }
   height: 100%;
   justify-content: flex-end;
 }
+
+button.vcol {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.vcol:hover .vlab,
+button.vcol:focus-visible .vlab { color: var(--ink); }
+
+button.vcol:focus-visible {
+  outline: 3px solid rgba(222, 146, 20, 0.45);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.tip {
+  position: fixed;
+  z-index: 30;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 10px 12px;
+  background: var(--ink);
+  color: #f4fafa;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  box-shadow: 0 12px 28px rgba(23, 48, 51, 0.28);
+  pointer-events: none;
+}
+
+.tip[hidden] { display: none; }
+
+.tip strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.tip span { display: block; }
+
+.tip-song { color: #f8e7c8; }
 
 .vval {
   font-size: 12px;
